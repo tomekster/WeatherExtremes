@@ -3,7 +3,7 @@ No suptitle, footer or panel titles: only the letters a)-d) (the caption lives i
 bar (RdBu_r, white at 0; --vmin/--vmax for an asymmetric range) so that the panels are directly comparable; its limit is --lim, or by default the 99.5th
 percentile of |difference| over all four panels rounded up to a nice value (arrows mark clipped cells).
 Prints per-panel statistics (area-weighted mean, RMS, min/max with locations, percentiles) for the text.
-Usage: python plot_panels_diff_paper.py OUTBASE BASE_STORE:SEAS:POOL:PERC "NAME=STORE:SEAS:POOL:PERC" x4 [--lim L]"""
+Usage: python plot_panels_diff_paper.py OUTBASE BASE_STORE:SEAS:POOL:PERC "NAME=STORE:SEAS:POOL:PERC" x4 [--lim L] [--split-rows [--vmin2 A --vmax2 B]]"""
 import argparse, numpy as np, xarray as xr, matplotlib, matplotlib.ticker
 matplotlib.use("Agg"); import matplotlib.pyplot as plt
 import cartopy.feature as cfeature
@@ -20,6 +20,8 @@ ap = argparse.ArgumentParser(); ap.add_argument("outbase"); ap.add_argument("bas
 ap.add_argument("--lim", type=float, default=None)
 ap.add_argument("--trend", choices=("ols", "ts"), default="ols", help="trend estimator stored in the zarr: ols (default) or ts (Theil-Sen)")
 ap.add_argument("--vmin", type=float, default=None); ap.add_argument("--vmax", type=float, default=None)  # asymmetric range, white stays at 0
+ap.add_argument("--split-rows", action="store_true", help="one colour scale per row (top: panels 1-2, bottom: panels 3-4) instead of one shared scale")
+ap.add_argument("--vmin2", type=float, default=None); ap.add_argument("--vmax2", type=float, default=None)  # bottom-row range with --split-rows (default: +-99.5th pct of |difference|, rounded up)
 a = ap.parse_args()
 
 
@@ -48,27 +50,41 @@ for spec in a.panels:
           f"max |d| {np.abs(d).max():.2f}, area |d|>5: {area(np.abs(d) > 5):.3f}, area |d|>10: {area(np.abs(d) > 10):.3f}, "
           f"area d<0: {area(d < 0):.3f}, corr with base {float(np.corrcoef(v.ravel(), base.ravel())[0, 1]):.3f}")
 
-L = a.lim if a.lim else nice(np.percentile(np.abs(np.stack([d for _, _, d in diffs])), 99.5))
-vmin, vmax = (a.vmin if a.vmin is not None else -L), (a.vmax if a.vmax is not None else L)
-norm_c = TwoSlopeNorm(vmin=vmin, vcenter=0, vmax=vmax)
-lo_all = min(d.min() for _, _, d in diffs); hi_all = max(d.max() for _, _, d in diffs)
+def scale(ds, vmin, vmax, lim=None):
+    """TwoSlopeNorm (white at 0), extend flag and colour-bar ticks for the panels ds."""
+    L = lim if lim else nice(np.percentile(np.abs(np.stack(ds)), 99.5))
+    vmin, vmax = (vmin if vmin is not None else -L), (vmax if vmax is not None else L)
+    lo, hi = min(d.min() for d in ds), max(d.max() for d in ds)
+    ext = "both" if lo < vmin and hi > vmax else "min" if lo < vmin else "max" if hi > vmax else "neither"
+    ticks = (list(np.linspace(vmin, vmax, 5)) if np.isclose(-vmin, vmax)
+             else sorted(set(list(np.linspace(vmin, 0, 6)) + list(np.linspace(0, vmax, 3)))))
+    return TwoSlopeNorm(vmin=vmin, vcenter=0, vmax=vmax), ext, ticks, lo, hi
+
+
+D = [d for _, _, d in diffs]
+if a.split_rows:   # top row (b, c in the paper) and bottom row (d, e) get their own scale, so small differences are not pale
+    groups = [(scale(D[:2], a.vmin, a.vmax, a.lim), [0, 1], [0.915, 0.555, 0.014, 0.37]),
+              (scale(D[2:], a.vmin2, a.vmax2), [2, 3], [0.915, 0.075, 0.014, 0.37])]
+else:
+    groups = [(scale(D, a.vmin, a.vmax, a.lim), [0, 1, 2, 3], [0.915, 0.15, 0.014, 0.7])]
 
 fig, axs = plt.subplots(2, 2, figsize=(16, 8.2))
-for ax, (name, v, d), letter in zip(axs.ravel(), diffs, "abcd"):
-    im = ax.imshow(d, origin="lower", extent=[-180.125, 179.875, -90.125, 90.125], cmap="RdBu_r", norm=norm_c,
-                   interpolation="nearest", aspect="equal")
-    for x, y in coast: ax.plot(x, y, color="k", lw=0.4)
-    ax.set_xlim(-180, 180); ax.set_ylim(-90, 90); ax.set_xticks(range(-120, 181, 120)); ax.set_yticks(range(-60, 61, 60))
-    ax.set_xticklabels([f"{abs(t)}°{'E' if t > 0 else 'W' if t < 0 else ''}" for t in range(-120, 181, 120)])
-    ax.set_yticklabels([f"{abs(t)}°{'N' if t > 0 else 'S' if t < 0 else ''}" for t in range(-60, 61, 60)])
-    ax.tick_params(labelsize=16)
-    ax.set_title(f"{letter})", loc="left", fontsize=20, fontweight="bold", pad=6)    # letter above the panel
-ext = "both" if lo_all < vmin and hi_all > vmax else "min" if lo_all < vmin else "max" if hi_all > vmax else "neither"
-cax = fig.add_axes([0.915, 0.15, 0.014, 0.7])
-cb = fig.colorbar(im, cax=cax, extend=ext)
-cb.set_ticks(sorted(set(list(np.linspace(vmin, 0, 6)) + list(np.linspace(0, vmax, 3))))); cb.ax.tick_params(labelsize=16); cb.ax.yaxis.set_major_formatter(matplotlib.ticker.FormatStrFormatter("%g"))
-cb.set_label("difference in days/yr per decade", fontsize=18)
+for (norm_c, ext, ticks, lo, hi), idx, cpos in groups:
+    for i in idx:
+        ax, (name, v, d), letter = axs.ravel()[i], diffs[i], "abcd"[i]
+        im = ax.imshow(d, origin="lower", extent=[-180.125, 179.875, -90.125, 90.125], cmap="RdBu_r", norm=norm_c,
+                       interpolation="nearest", aspect="equal")
+        for x, y in coast: ax.plot(x, y, color="k", lw=0.4)
+        ax.set_xlim(-180, 180); ax.set_ylim(-90, 90); ax.set_xticks(range(-120, 181, 120)); ax.set_yticks(range(-60, 61, 60))
+        ax.set_xticklabels([f"{abs(t)}°{'E' if t > 0 else 'W' if t < 0 else ''}" for t in range(-120, 181, 120)])
+        ax.set_yticklabels([f"{abs(t)}°{'N' if t > 0 else 'S' if t < 0 else ''}" for t in range(-60, 61, 60)])
+        ax.tick_params(labelsize=16)
+        ax.set_title(f"{letter})", loc="left", fontsize=20, fontweight="bold", pad=6)    # letter above the panel
+    cax = fig.add_axes(cpos)
+    cb = fig.colorbar(im, cax=cax, extend=ext)
+    cb.set_ticks(ticks); cb.ax.tick_params(labelsize=16); cb.ax.yaxis.set_major_formatter(matplotlib.ticker.FormatStrFormatter("%g"))
+    cb.set_label("difference in days/yr per decade" if len(groups) == 1 else "difference (days/yr per decade)", fontsize=18 if len(groups) == 1 else 15)
+    print(f"panels {[diffs[i][0] for i in idx]}: range {lo:.2f} .. {hi:.2f}; colour range {norm_c.vmin:g} .. {norm_c.vmax:g}")
 fig.subplots_adjust(left=0.05, right=0.9, top=0.95, bottom=0.05, wspace=0.12, hspace=0.22)
 for e in ("png", "pdf"):
     fig.savefig(f"{a.outbase}.{e}", dpi=200)
-print(f"overall range {lo_all:.2f} .. {hi_all:.2f}; colour range {vmin:g} .. {vmax:g}")

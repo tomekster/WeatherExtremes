@@ -19,8 +19,10 @@ OTHERS = [p for p in POOLS if p != POOL_BASE]
 # Colour-blind-checked categorical order (validated: adjacent CVD dE >= 9.2)
 VAR_COL = {(False, False): "#eda100", (True, False): "#2a78d6", (False, True): "#eb6834", (True, True): "#1baf7a"}
 INK, INK2, GRID = "#0b0b0b", "#52514e", "#d9d8d4"
-plt.rcParams.update({"font.size": 9, "axes.edgecolor": INK2, "axes.labelcolor": INK, "xtick.color": INK2,
-                     "ytick.color": INK2, "axes.spines.top": False, "axes.spines.right": False})
+# Fig. 4 uses the matplotlib defaults and font sizes of the other paper figures (Figs. 2-3): full frame, bold panel letters.
+FS, FL, FT, FX = 14, 16, 20, 13        # ticks, axis labels, panel letters, in-panel text
+plt.rcParams.update({"font.family": "DejaVu Sans", "mathtext.fontset": "dejavusans"})  # matplotlib default font, as in Figs. 2-3
+C1, C31 = "#1f78b4", "#e66101"         # POOL 1 / POOL 31: the blue and orange of Fig. 3
 DIV = LinearSegmentedColormap.from_list("div", ["#0d366b", "#2a78d6", "#9ec5f4", "#f0efec", "#f5a8a7", "#e34948", "#8a1c1c"])
 
 
@@ -162,7 +164,7 @@ def fig_vienna_paired_combined(percs=(("p90", "90th"), ("p95", "95th"), ("p99", 
 
 
 # Per-percentile layout constants of the pair example (P90 keeps the values of the original one-column figure)
-EXAMPLE = {"p90": dict(label_dy=-4, d_top=7), "p99": dict(label_dy=0, d_top=11)}
+EXAMPLE = {"p90": dict(label_dy=-7, d_top=7), "p99": dict(label_dy=0, d_top=11)}
 
 
 def _example_column(a1, a2, tag, ylabels):
@@ -170,7 +172,7 @@ def _example_column(a1, a2, tag, ylabels):
     C = counts["1981-2010|11"]; years = np.arange(1940, 2023)
     sel = (years >= 1961) & (years <= 2020); years = years[sel]; x = years.astype(float)
     a5, a31 = C[POOL_BASE][sel], C[31][sel]; d = a31 - a5
-    for c, col, lab in ((a5, "#2a78d6", f"POOL {POOL_BASE}"), (a31, "#eb6834", "POOL 31")):
+    for c, col, lab in ((a5, C1, f"POOL {POOL_BASE}"), (a31, C31, "POOL 31")):
         fit = np.polyval(np.polyfit(x, c, 1), x)
         a1.plot(years, c, color=col, lw=1.4, label=lab)
         a1.plot(years, fit, color=col, lw=1.0, ls="--")
@@ -181,9 +183,9 @@ def _example_column(a1, a2, tag, ylabels):
     rd = np.std(d - np.polyval(np.polyfit(x, d, 1), x), ddof=2)
     a1.text(0.01, 0.97, f"POOL {POOL_BASE}:  β = {b5:.2f} ± {h5:.2f} per decade\nPOOL 31: β = {b31:.2f} ± {h31:.2f} per decade\n"
             f"correlation of the two series r = {np.corrcoef(a5, a31)[0, 1]:.3f}", transform=a1.transAxes, va="top",
-            fontsize=8.5, color=INK, linespacing=1.4)
-    a1.text(years[-1] + 0.8, a5[-1], f"POOL {POOL_BASE}", color="#2a78d6", va="center", fontsize=8.5)
-    a1.text(years[-1] + 0.8, a31[-1] + EXAMPLE[tag]["label_dy"], "POOL 31", color="#eb6834", va="center", fontsize=8.5)
+            fontsize=FX, color=INK, linespacing=1.4)
+    a1.text(years[-1] + 0.8, a5[-1], f"POOL {POOL_BASE}", color=C1, va="center", fontsize=FX)
+    a1.text(years[-1] + 0.8, a31[-1] + EXAMPLE[tag]["label_dy"], "POOL 31", color=C31, va="center", fontsize=FX)
     a2.axhline(0, color=INK2, lw=0.7)
     a2.plot(years, d, color=INK, lw=1.2)
     dfit = np.polyval(np.polyfit(x, d, 1), x)
@@ -191,25 +193,26 @@ def _example_column(a1, a2, tag, ylabels):
     a2.fill_between(years, dfit - rd, dfit + rd, color=INK2, alpha=0.18, lw=0, zorder=1)
     a2.text(0.01, 0.95, f"Δβ = {bd:+.2f} ± {hd:.2f} per decade (paired 95% CI)\n"
             f"residual SD {rd:.1f} days, against {r5:.1f} days for one series", transform=a2.transAxes, va="top",
-            fontsize=8.5, color=INK, linespacing=1.4)
+            fontsize=FX, color=INK, linespacing=1.4)
     if ylabels:
-        a1.set_ylabel("Exceedance days per year")
-        a2.set_ylabel(f"POOL 31 − POOL {POOL_BASE}\n(days per year)")
+        a1.set_ylabel("Exceedance days per year", fontsize=FL)
+        a2.set_ylabel(f"POOL 31 − POOL {POOL_BASE}\n(days per year)", fontsize=FL)
     a2.set_ylim(d.min() - 1.5, d.max() + EXAMPLE[tag]["d_top"])
     for a in (a1, a2):
-        a.yaxis.grid(True, color=GRID, lw=0.6); a.set_axisbelow(True)
+        a.tick_params(labelsize=FS)
     a1.axvspan(1981, 2010, color="#f0efec", zorder=0); a2.axvspan(1981, 2010, color="#f0efec", zorder=0)
-    a1.text(1995.5, a1.get_ylim()[1], "reference period", ha="center", va="top", fontsize=8, color=INK2)
+    a1.text(1995.5, 0.02, "reference period", ha="center", va="bottom", fontsize=FX - 1, color=INK2, transform=a1.get_xaxis_transform())
     a2.set_xlim(1960, 2025)
 
 
 def fig_example():
     """Vienna, REF 1981-2010, both corrections: POOL 31 vs POOL 1 at P90 (left) and P99 (right)."""
-    fig, axs = plt.subplots(2, 2, figsize=(15, 6.6), sharex="col",
-                            gridspec_kw=dict(height_ratios=[1.6, 1], hspace=0.12, wspace=0.13))
+    fig, axs = plt.subplots(2, 2, figsize=(16, 8.6), sharex="col",
+                            gridspec_kw=dict(height_ratios=[1.6, 1], hspace=0.2, wspace=0.16))
     for j, (tag, plab) in enumerate((("p90", "90th"), ("p99", "99th"))):
         _example_column(axs[0, j], axs[1, j], tag, ylabels=(j == 0))
-        axs[0, j].set_title(f"{'ab'[j]}   Days above the {plab} percentile", loc="left", fontsize=9.5, color=INK, pad=6)
+        axs[0, j].set_title(f"{'ab'[j]})", loc="left", fontsize=FT, fontweight="bold", pad=6)
+        axs[1, j].set_title(f"{'cd'[j]})", loc="left", fontsize=FT, fontweight="bold", pad=6)
     for ext in ("png", "pdf"):
         fig.savefig(f"{OUT}fig_vienna_pool_pair_example.{ext}", dpi=200, bbox_inches="tight")
     plt.close(fig)

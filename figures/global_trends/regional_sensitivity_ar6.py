@@ -193,7 +193,7 @@ for _, r in gdf.iterrows():
     sx, sy = SQ.get(r.short, (r.snr_dec + 0.006, 100 * r["PERC 99 rel"] + 3))        # PERC 99 squares: labels in the free band below
     ax.annotate(r.short, (r.snr_dec, 100 * r["PERC 99 rel"]), xytext=(sx, sy), textcoords="data", fontsize=FS - 3,
                 arrowprops=dict(arrowstyle="-", lw=0.6, color="0.3") if r.short in SQ else None)
-ax.set_xlim(0, s.max()); ax.set_ylim(-100, 5); ax.axhline(0, color="k", lw=0.4)
+ax.set_xlim(0, s.max()); ax.set_ylim(-100, 5)   # no zero line: it ran through the legend
 ax.set_xlabel("α/σ, median (per decade)", fontsize=FL); ax.set_ylabel("relative change of β (%)", fontsize=FL); ax.tick_params(labelsize=FS)
 ax.legend(handles=[Line2D([], [], color="k", lw=1.5, label="theory, REF 1991–2020"), Line2D([], [], color="k", lw=1.5, ls="--", label="theory, PERC 99"),
                    Line2D([], [], marker="o", ls="none", mfc="0.6", mec="k", ms=9, label="REF 1991–2020"), Line2D([], [], marker="s", ls="none", mfc="0.6", mec="k", ms=9, label="PERC 99"),
