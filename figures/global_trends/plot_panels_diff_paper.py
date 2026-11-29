@@ -57,7 +57,7 @@ def scale(ds, vmin, vmax, lim=None):
     lo, hi = min(d.min() for d in ds), max(d.max() for d in ds)
     ext = "both" if lo < vmin and hi > vmax else "min" if lo < vmin else "max" if hi > vmax else "neither"
     step = lambda x: float(min(m for m in (1, 2, 2.5, 5, 10, 20, 25, 50) if m >= x - 1e-12))   # round step up
-    sn, sp = step(-vmin / 5), step(vmax / 2)                                                    # ~5 ticks below 0, ~2 above
+    sn = step(-vmin / 5); sp = sn if np.isclose(-vmin, vmax) else step(vmax / 2)                # ~5 ticks below 0, ~2 above unless symmetric
     ticks = sorted(set(np.round(np.r_[np.arange(0, vmin - 1e-9, -sn), np.arange(0, vmax + 1e-9, sp)], 6)))
     return TwoSlopeNorm(vmin=vmin, vcenter=0, vmax=vmax), ext, ticks, lo, hi
 
