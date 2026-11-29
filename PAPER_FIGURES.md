@@ -9,7 +9,7 @@ sit next to the scripts and are git-ignored; only the code is tracked.
 
 | Paper item | Output file in the paper repo | Script(s) |
 |---|---|---|
-| Fig. 1 `fig:fig1` (general properties of ERA5 T) | `figures/fig_01.png` | **not found** (came with the initial Overleaf import) |
+| Fig. 1 `fig:fig1` (general properties of ERA5 T) | `figures/fig_01.png` | made by a co-author; script not in this repo |
 | Fig. 2 `fig:era5_trends` (a: baseline map) | `figures/ts_map_p90_pool5_ref6190_noseas_ols.pdf` | `figures/global_trends/plot_ts_map_mk.py` on `variants/r6190_boot_noseas_p5q90_mk.zarr` (store from `run_global.py` via `run_noseas_p5q90_mk.sh`; the exact plot command was not saved) |
 | Fig. 2 (b–e: one-change differences) | `figures/ts_panels_one_change_diff_paper.pdf` | `figures/global_trends/plot_panels_diff_paper.py` via `plot_panels_diff_paper_cmd.sh` (variant stores from `run_panels_mk.sh`) |
 | Fig. 2 (combined a–e) | `figures/combined/fig_baseline_one_change.pdf` | `figures/combined/fig_baseline_one_change.tex` in the paper repo (`xelatex`) |
@@ -17,7 +17,7 @@ sit next to the scripts and are git-ignored; only the code is tracked.
 | Fig. 3 `fig:regions_macro` | `figures/regional_sensitivity_macro.pdf` | `figures/global_trends/regional_sensitivity_ar6.py` (second figure in the file) |
 | App. A `fig:regions` (61 AR6 regions) | `figures/regional_sensitivity_ar6.pdf` | `figures/global_trends/regional_sensitivity_ar6.py` (first figure) |
 | Fig. 4 `fig:vienna_pool_pair` | `figures/fig_vienna_pool_pair_example.pdf` | `pool_paired/scripts/fig4_x1961-2020/make_counts.py vienna_tmax.npz` then `plot_pool_paired.py` (x-axis 1961–2020); older 1940–2022 version: `pool_paired/scripts/vienna_paired.py` + `plot_pool_paired.py` |
-| Fig. 5 `fig:synth_theory` | `figures/fig_synth_theory.pdf` | `figures/synthetic_theory/make_fig_synth_theory.py` |
+| Fig. 5 `fig:synth_theory` | `figures/fig_synth_theory.pdf` | `figures/synthetic_theory/make_fig_synth_theory.py` (helpers in `common.py` next to it; run from the repo root with `PYTHONPATH=figures/synthetic_theory`) |
 | App. A per-configuration maps | `figures/global_trends/fig_global_trend_per_config_{00,01,10,11}.png` | `pool_paired/global_minmax/global_minmax.py` (trends, `--deseason`/`--bootstrap`), then `plot_config_grid.py` |
 | App. B `tab:app_mc` | in `sections/B_expected_extreme_counts.tex` | `scripts/expected_extreme_counts_mc.py` in the paper repo |
 | App. C `tab:app_vienna_like` and the ERA5-vs-theory check | in `sections/C_era5_vienna_like.tex` | `figures/synthetic_theory/validate_fig7_era5.py`, `explain_era5_excess.py` |
@@ -28,9 +28,10 @@ with latitude bands, `make_*config_pdfs.py`, the city and Europe POOL-pairing fi
 because the paper text quotes some of their numbers. `pool_paired/README.md` describes the POOL-pairing data and scripts;
 paths at the top of those scripts point at the machine they ran on and need editing to rerun elsewhere.
 
-## Known gaps
-- Fig. 1 (`fig_01.png`): no script found on the Mac, in the shared project folder or in either repo.
-- `figures/synthetic_theory/make_fig_synth_theory.py` and `validate_fig7_era5.py` import `common.py` from
-  `~/claude_exp` on legion (`PYTHONPATH=~/claude_exp`), and `make_fig_synth.py` lives there too. Those files are not on the Mac and still need copying in.
+## Notes
+- Fig. 1 (`fig_01.png`) was made by a co-author; its script is not in this repo.
+- `figures/synthetic_theory/common.py` (shared setup and Gaussian expected counts) and `make_fig_synth.py` (simulation
+  version of the synthetic figure) were copied from `~/claude_exp` on legion, where they ran with `PYTHONPATH=~/claude_exp`
+  from `~/phd/WeatherExtremes2`. `make_fig_synth*.py` write to `~/claude_exp/figs/`.
 - `pool_paired/global_minmax/global_minmax.py` and others import `gpu_trends` from `~/claude_exp/gpu_trends`; the copy
   tracked here is `figures/global_trends/gpu_trends.py`.
