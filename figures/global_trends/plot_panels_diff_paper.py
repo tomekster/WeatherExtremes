@@ -1,0 +1,74 @@
+"""Paper version of plot_panels_diff.py: four maps of (variant - baseline) trends (OLS by default, --trend ts for Theil-Sen) of yearly exceedance counts.
+No suptitle, footer or panel titles: only the letters a)-d) (the caption lives in LaTeX). One shared symmetric colour
+bar (RdBu_r, white at 0; --vmin/--vmax for an asymmetric range) so that the panels are directly comparable; its limit is --lim, or by default the 99.5th
+percentile of |difference| over all four panels rounded up to a nice value (arrows mark clipped cells).
+Prints per-panel statistics (area-weighted mean, RMS, min/max with locations, percentiles) for the text.
+Usage: python plot_panels_diff_paper.py OUTBASE BASE_STORE:SEAS:POOL:PERC "NAME=STORE:SEAS:POOL:PERC" x4 [--lim L]"""
+import argparse, numpy as np, xarray as xr, matplotlib, matplotlib.ticker
+matplotlib.use("Agg"); import matplotlib.pyplot as plt
+import cartopy.feature as cfeature
+from matplotlib.colors import TwoSlopeNorm
+
+
+def nice(x):
+    """Round |x| up to 1, 1.5, 2, 2.5, 3, 4, 5, 6 or 8 times a power of ten."""
+    x = abs(x); e = 10 ** np.floor(np.log10(x))
+    return float(min(m for m in (1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10) if m * e >= x - 1e-12) * e)
+
+
+ap = argparse.ArgumentParser(); ap.add_argument("outbase"); ap.add_argument("base"); ap.add_argument("panels", nargs=4)
+ap.add_argument("--lim", type=float, default=None)
+ap.add_argument("--trend", choices=("ols", "ts"), default="ols", help="trend estimator stored in the zarr: ols (default) or ts (Theil-Sen)")
+ap.add_argument("--vmin", type=float, default=None); ap.add_argument("--vmax", type=float, default=None)  # asymmetric range, white stays at 0
+a = ap.parse_args()
+
+
+def load(spec):
+    store, seas, pool, perc = spec.split(":")
+    return 10 * xr.open_zarr(store)[a.trend].sel(seas=seas, pool=int(pool), perc=float(perc)).values.astype(np.float64)
+
+
+nlat, nlon = 721, 1440
+lat = -90 + 0.25 * np.arange(nlat); lon = -180 + 0.25 * np.arange(nlon)
+w = np.cos(np.deg2rad(lat))[:, None] * np.ones((1, nlon))
+area = lambda mm: float((w * mm).sum() / w.sum())
+wpct = lambda x, q: float(np.interp(q / 100, np.cumsum(w.ravel()[np.argsort(x.ravel())]) / w.sum(), np.sort(x.ravel())))
+coast = [part.xy for geom in cfeature.COASTLINE.with_scale("110m").geometries() for part in getattr(geom, "geoms", [geom])]
+base = load(a.base)
+print(f"trend estimator: {a.trend}"); print(f"base: area mean {area(base):+.3f}, min {base.min():.2f}, max {base.max():.2f}")
+
+diffs = []
+for spec in a.panels:
+    name, rest = spec.split("=", 1)
+    v = load(rest); d = v - base; diffs.append((name, v, d))
+    i_min, i_max = np.unravel_index(np.argmin(d), d.shape), np.unravel_index(np.argmax(d), d.shape)
+    print(f"{name}: area mean {area(d):+.3f}, RMS {np.sqrt(area(d ** 2)):.3f}, "
+          f"min {d.min():.2f} at ({lat[i_min[0]]:.2f}N, {lon[i_min[1]]:.2f}E), max {d.max():.2f} at ({lat[i_max[0]]:.2f}N, {lon[i_max[1]]:.2f}E), "
+          f"area-weighted p1/p5/p95/p99 {wpct(d, 1):.2f}/{wpct(d, 5):.2f}/{wpct(d, 95):.2f}/{wpct(d, 99):.2f}, "
+          f"max |d| {np.abs(d).max():.2f}, area |d|>5: {area(np.abs(d) > 5):.3f}, area |d|>10: {area(np.abs(d) > 10):.3f}, "
+          f"area d<0: {area(d < 0):.3f}, corr with base {float(np.corrcoef(v.ravel(), base.ravel())[0, 1]):.3f}")
+
+L = a.lim if a.lim else nice(np.percentile(np.abs(np.stack([d for _, _, d in diffs])), 99.5))
+vmin, vmax = (a.vmin if a.vmin is not None else -L), (a.vmax if a.vmax is not None else L)
+norm_c = TwoSlopeNorm(vmin=vmin, vcenter=0, vmax=vmax)
+lo_all = min(d.min() for _, _, d in diffs); hi_all = max(d.max() for _, _, d in diffs)
+
+fig, axs = plt.subplots(2, 2, figsize=(16, 8.2))
+for ax, (name, v, d), letter in zip(axs.ravel(), diffs, "abcd"):
+    im = ax.imshow(d, origin="lower", extent=[-180.125, 179.875, -90.125, 90.125], cmap="RdBu_r", norm=norm_c,
+                   interpolation="nearest", aspect="equal")
+    for x, y in coast: ax.plot(x, y, color="k", lw=0.4)
+    ax.set_xlim(-180, 180); ax.set_ylim(-90, 90); ax.set_xticks(range(-120, 181, 120)); ax.set_yticks(range(-60, 61, 60))
+    ax.set_xticklabels([f"{abs(t)}°{'E' if t > 0 else 'W' if t < 0 else ''}" for t in range(-120, 181, 120)])
+    ax.set_yticklabels([f"{abs(t)}°{'N' if t > 0 else 'S' if t < 0 else ''}" for t in range(-60, 61, 60)])
+    ax.tick_params(labelsize=16)
+    ax.set_title(f"{letter})", loc="left", fontsize=20, fontweight="bold", pad=6)    # letter above the panel
+ext = "both" if lo_all < vmin and hi_all > vmax else "min" if lo_all < vmin else "max" if hi_all > vmax else "neither"
+cax = fig.add_axes([0.915, 0.15, 0.014, 0.7])
+cb = fig.colorbar(im, cax=cax, extend=ext)
+cb.set_ticks(sorted(set(list(np.linspace(vmin, 0, 6)) + list(np.linspace(0, vmax, 3))))); cb.ax.tick_params(labelsize=16); cb.ax.yaxis.set_major_formatter(matplotlib.ticker.FormatStrFormatter("%g"))
+cb.set_label("difference in days/yr per decade", fontsize=18)
+fig.subplots_adjust(left=0.05, right=0.9, top=0.95, bottom=0.05, wspace=0.12, hspace=0.22)
+for e in ("png", "pdf"):
+    fig.savefig(f"{a.outbase}.{e}", dpi=200)
+print(f"overall range {lo_all:.2f} .. {hi_all:.2f}; colour range {vmin:g} .. {vmax:g}")

@@ -13,6 +13,15 @@ test_ftp.py
 scripts/synthetic_plots/data/
 scripts/synthetic_plots/figures/
 scripts/synthetic_plots/vis_intermediate_results
-figures
+# figures/ and pool_paired/ hold the paper's figure scripts (tracked) next to their outputs and data (ignored)
+figures/**
+!figures/**/
+!figures/**/*.py
+!figures/**/*.sh
+!figures/**/*.md
+pool_paired/**
+!pool_paired/**/
+!pool_paired/**/*.py
+!pool_paired/**/*.md
 group_files
 share_tomasz
