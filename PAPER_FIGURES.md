@@ -11,8 +11,8 @@ sit next to the scripts and are git-ignored; only the code is tracked.
 |---|---|---|
 | Fig. 1 `fig:fig1` (general properties of ERA5 T) | `figures/fig_01.png` | made by a co-author; script not in this repo |
 | Fig. 2 `fig:era5_trends` (a: baseline map) | `figures/ts_map_p90_pool5_ref6190_noseas_ols.pdf` | `figures/global_trends/plot_ts_map_mk.py` on `variants/r6190_boot_noseas_p5q90_mk.zarr` (store from `run_global.py` via `run_noseas_p5q90_mk.sh`; the exact plot command was not saved) |
-| Fig. 2 (b–e: one-change differences) | `figures/ts_panels_one_change_diff_paper.pdf` | `figures/global_trends/plot_panels_diff_paper.py` via `plot_panels_diff_paper_cmd.sh` (variant stores from `run_panels_mk.sh`) |
-| Fig. 2 (combined a–e) | `figures/combined/fig_baseline_one_change.pdf` | `figures/combined/fig_baseline_one_change.tex` in the paper repo (`xelatex`) |
+| Fig. 2 (b–e: one-change differences) | `figures/ts_panels_one_change_diff_paper.pdf` | `figures/global_trends/plot_panels_diff_paper.py` via `plot_panels_diff_paper_cmd.sh` (variant stores from `run_panels_mk.sh`; `--split-rows`: b–c on −50…+10, d–e on −8…+2) |
+| Fig. 2 (combined a–e) | `figures/combined/fig_baseline_one_change.pdf` | `figures/combined/fig_baseline_one_change.tex` in the paper repo (`cd figures/combined && xelatex fig_baseline_one_change.tex`) |
 | Table in Sec. 3.1 (global-mean β, Δβ, r) | in `sections/04_results.tex` | numbers printed by `plot_panels_diff_paper.py` (area mean, corr with base) |
 | Fig. 3 `fig:regions_macro` | `figures/regional_sensitivity_macro.pdf` | `figures/global_trends/regional_sensitivity_ar6.py` (second figure in the file) |
 | App. A `fig:regions` (61 AR6 regions) | `figures/regional_sensitivity_ar6.pdf` | `figures/global_trends/regional_sensitivity_ar6.py` (first figure) |
