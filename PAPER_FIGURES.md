@@ -27,3 +27,10 @@ Other scripts in `figures/` and `pool_paired/` produced exploratory or supersede
 with latitude bands, `make_*config_pdfs.py`, the city and Europe POOL-pairing figures, `rho_sigma/`). They are kept
 because the paper text quotes some of their numbers. `pool_paired/README.md` describes the POOL-pairing data and scripts;
 paths at the top of those scripts point at the machine they ran on and need editing to rerun elsewhere.
+
+## Known gaps
+- Fig. 1 (`fig_01.png`): no script found on the Mac, in the shared project folder or in either repo.
+- `figures/synthetic_theory/make_fig_synth_theory.py` and `validate_fig7_era5.py` import `common.py` from
+  `~/claude_exp` on legion (`PYTHONPATH=~/claude_exp`), and `make_fig_synth.py` lives there too. Those files are not on the Mac and still need copying in.
+- `pool_paired/global_minmax/global_minmax.py` and others import `gpu_trends` from `~/claude_exp/gpu_trends`; the copy
+  tracked here is `figures/global_trends/gpu_trends.py`.
