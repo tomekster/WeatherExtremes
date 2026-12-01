@@ -1,0 +1,36 @@
+% Combined figure: baseline trend map (top, panel a) above the four
+% one-parameter-change difference maps (bottom, panels b-e).
+% Built from the existing matplotlib PDFs in figures/ (vector, no resampling):
+%   ../precip_map_p90_pool5_ref6190_noseas_ols.pdf  (title and footer trimmed off, scaled 1.336)
+%   ../precip_panels_one_change_diff_paper.pdf      (labels a-d relettered to b-e)
+% The top map is enlarged so that its map frame spans both bottom panels. Compile with:
+%   xelatex fig_baseline_one_change.tex
+% Coordinates are in bp of the source PDFs, y pointing down.
+\documentclass[border=2bp]{standalone}
+\usepackage{fontspec}
+\setsansfont{DejaVuSans}[Extension=.ttf,BoldFont=DejaVuSans-Bold] % by file name: TeX Live's copy
+\usepackage{graphicx}
+\usepackage{tikz}
+\newcommand{\plabel}[3]{% x, baseline y, text (matplotlib bold 20 bp)
+  \node[anchor=base west,inner sep=0,font=\sffamily\bfseries\fontsize{20bp}{20bp}\selectfont] at (#1,#2) {#3};}
+\begin{document}
+\begin{tikzpicture}[x=1bp,y=-1bp]
+  \path (0,0) rectangle (1152,1137.4); % fixed canvas
+  % --- top: baseline map (936 x 453.6 bp), trimmed: 8 bp left, 80 bp right (white space),
+  % 36 bp top (title), 24.6 bp bottom (footer); scaled by 1.336 so its map frame spans the
+  % same width as the two bottom panels together (fonts of this source are smaller).
+  \node[anchor=north west,inner sep=0] at (0,10)
+    {\includegraphics[scale=1.336,trim=8bp 24.6bp 80bp 36bp,clip]{../precip_map_p90_pool5_ref6190_noseas_ols.pdf}};
+  \fill[white] (123,9) rectangle (1074,18.7); % remains of the title line
+  \plabel{55}{16}{a)}
+  % --- bottom: four difference panels, 1152 x 590.4 bp
+  \begin{scope}[yshift=-547bp]
+    \node[anchor=north west,inner sep=0] at (0,0)
+      {\includegraphics{../precip_panels_one_change_diff_paper.pdf}};
+    \fill[white] (56,10) rectangle (81,32);   \fill[white] (574,10) rectangle (599,32);
+    \fill[white] (56,302) rectangle (81,324); \fill[white] (574,302) rectangle (599,324);
+    \plabel{57}{27.4}{b)}  \plabel{575.3}{27.4}{c)}
+    \plabel{57}{319.4}{d)} \plabel{575.3}{319.4}{e)}
+  \end{scope}
+\end{tikzpicture}
+\end{document}

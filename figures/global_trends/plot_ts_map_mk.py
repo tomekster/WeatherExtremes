@@ -13,6 +13,9 @@ ap.add_argument("--seas", default="none"); ap.add_argument("--pool", type=int, d
 ap.add_argument("--q", type=float, default=0.10, help="FDR level")
 ap.add_argument("--trend", choices=("ols", "ts"), default="ols", help="trend estimator to map; significance is always Mann-Kendall")
 ap.add_argument("--vmin", type=float, default=-15); ap.add_argument("--vmax", type=float, default=60)  # same scale on every map
+ap.add_argument("--label", default="Hot days (Tmax", help="start of the title")
+ap.add_argument("--dry-max", type=float, default=None, help="grey out cells where more than this fraction of DOY thresholds is below the wet-day cut-off (needs a store written with --min-value)")
+ap.add_argument("--ticks", default=None, help="comma list of colour-bar ticks (--ticks=-6,-4,...); default: nice_ticks")
 a = ap.parse_args()
 
 
@@ -35,11 +38,14 @@ var0 = np.where(fb, var_s / np.where(n_ns != 0, n_ns, 1), np.nan)
 z0 = np.where(S > 0, S - 1, np.where(S < 0, S + 1, 0)) / np.sqrt(np.where(var0 > 0, var0, np.nan))
 p = np.where(fb & (var0 > 0), 2 * norm.sf(np.abs(z0)), p)
 se = 10 * ds.se.values.astype(np.float64)
+keep = np.ones(ts.shape, bool) if a.dry_max is None else ds.dry.values <= a.dry_max   # masked cells: grey, no test, in no statistic
+p = np.where(keep, p, np.nan); ts = np.where(keep, ts, np.nan); fb = fb & keep
 nlat, nlon = ts.shape
 lat = -90 + 0.25 * np.arange(nlat); lon = -180 + 0.25 * np.arange(nlon)
 w = np.cos(np.deg2rad(lat))[:, None] * np.ones((1, nlon))
 vmin, vmax = a.vmin, a.vmax                                             # fixed scale shared by all maps
-area = lambda m: float((w * m).sum() / w.sum())
+w = np.where(keep, w, 0)
+area = lambda m: float(np.nansum(w * m) / w.sum())
 
 # Benjamini-Hochberg over all cells with a valid test (NaN p: no valid test, counted as not significant)
 ok = np.isfinite(p); ps = np.sort(p[ok]); m = ps.size
@@ -54,10 +60,11 @@ wmean = area(ts)
 k = 8; ny, nx = nlat // k, nlon // k
 blk = lambda mm: mm[:ny * k, :nx * k].reshape(ny, k, nx, k).mean((1, 3))
 clat = lat[:ny * k].reshape(ny, k).mean(1); clon = lon[:nx * k].reshape(nx, k).mean(1)
-NS, N = blk((~sig).astype(float)) > 0.5, blk(sig_neg.astype(float)) > 0.5
+NS, N = blk((~sig & keep).astype(float)) > 0.5, blk(sig_neg.astype(float)) > 0.5
 LO, LA = np.meshgrid(clon, clat)
 
 fig, ax = plt.subplots(figsize=(13, 6.3))
+ax.set_facecolor("0.75")                                        # masked (NaN) cells
 im = ax.imshow(ts, origin="lower", extent=[-180.125, 179.875, -90.125, 90.125], cmap="RdBu_r",
                norm=TwoSlopeNorm(vmin=vmin, vcenter=0, vmax=vmax), interpolation="nearest", aspect="equal")
 for geom in cfeature.COASTLINE.with_scale("110m").geometries():
@@ -72,8 +79,10 @@ ax.set_yticklabels([f"{abs(v)}°{'N' if v > 0 else 'S' if v < 0 else ''}" for v 
 lo_, hi_ = np.nanmin(ts), np.nanmax(ts)
 ext = "both" if lo_ < vmin and hi_ > vmax else "min" if lo_ < vmin else "max" if hi_ > vmax else "neither"
 cb = fig.colorbar(im, ax=ax, shrink=0.8, pad=0.015, extend=ext)
-cb.set_ticks(nice_ticks(vmin, vmax)); cb.set_label("days/yr per decade")
-ax.set_title(f"Hot days (Tmax > p{100 * a.perc:g}), 1961–2020: global mean +{wmean:.1f} days/yr per decade\n"
+cb.set_ticks([float(t) for t in a.ticks.split(",")] if a.ticks else nice_ticks(vmin, vmax))
+if a.ticks: cb.ax.yaxis.set_major_formatter("{x:g}")
+cb.set_label("days/yr per decade")
+ax.set_title(f"{a.label} > p{100 * a.perc:g}), 1961–2020: global mean {wmean:+.1f} days/yr per decade\n"
              f"Mann–Kendall (FDR {100 * a.q:g}%): significant increase on {100 * area(sig_pos):.0f}% of the area, "
              f"decrease on {100 * area(sig_neg):.2f}%", fontsize=11)
 fig.text(0.05, 0.015, f"{'OLS' if a.trend == 'ols' else 'Theil–Sen'} trend of yearly exceedance counts, ERA5. Thresholds: REF 1961–1990, POOL {a.pool} d, "
