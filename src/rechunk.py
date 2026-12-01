@@ -33,6 +33,14 @@ Example
     # Tune time_chunk (default 365). Larger = fewer chunks, more RAM per batch:
     python src/rechunk.py ... --time-chunk 730   # 2-year chunks, ~3 GB/batch
 
+    # Scale while copying, e.g. ERA5 precip (daily mean of hourly values,
+    # m/h) -> daily sums in mm/day.  Works on an already rechunked input too:
+    python src/rechunk.py \\
+        --input  data/preprocessed/rechunked/precip_rechunked.zarr \\
+        --var    precip \\
+        --output data/preprocessed/rechunked/precip_sum_rechunked.zarr \\
+        --scale 24000 --units mm/day
+
 Notes
 -----
 * Rechunking is a one-time cost.  Point --input in main.py at the rechunked store.
@@ -68,6 +76,15 @@ def build_parser() -> argparse.ArgumentParser:
              "reads, but more RAM per batch (365 → ~1.5 GB for a global grid).",
     )
     p.add_argument(
+        "--scale", type=float, default=1.0, metavar="F",
+        help="Multiply the values by F while copying (default: 1).",
+    )
+    p.add_argument(
+        "--units", default=None,
+        help="Units of the (scaled) values, stored as the variable's "
+             "'units' attribute, e.g. 'mm/day'.",
+    )
+    p.add_argument(
         "--overwrite", action="store_true",
         help="Overwrite output store if it already exists.",
     )
@@ -80,7 +97,11 @@ def rechunk(
     output_path: str,
     time_chunk: int | None = None,
     overwrite: bool = False,
+    scale: float = 1.0,
+    units: str | None = None,
 ) -> None:
+    if not (np.isfinite(scale) and scale > 0):
+        raise ValueError(f"scale must be a positive number, got {scale}")
     if os.path.exists(output_path):
         if overwrite:
             shutil.rmtree(output_path)
@@ -126,9 +147,18 @@ def rechunk(
         compressors=[BloscCodec(cname="lz4", clevel=5, shuffle=BloscShuffle.shuffle)],
         dimension_names=["time", "latitude", "longitude"],
     )
+    if scale != 1.0:
+        grp[var].attrs["scale_factor_applied"] = scale
+    if units is not None:
+        grp[var].attrs["units"] = units
 
     # Copy coordinate arrays
     for coord_name, coord_da in ds.coords.items():
+        # An input that already has latitude/longitude next to lat/lon
+        # (e.g. an earlier rechunked store) would write those arrays twice.
+        if coord_name in ("lat", "lon") and (
+                "latitude" if coord_name == "lat" else "longitude") in ds.coords:
+            continue
         vals = coord_da.values
         # Encode cftime time coordinates as int32 days since 1900-01-01 if needed
         if coord_name == "time" and hasattr(vals[0], "timetuple"):
@@ -155,6 +185,8 @@ def rechunk(
         t_end = min(t_start + tc, ntime)
         # Load batch: (batch_size, nlat, nlon) — reads only t_end-t_start chunks
         batch = da.isel(time=slice(t_start, t_end)).values.astype(np.float32)
+        if scale != 1.0:
+            batch *= np.float32(scale)
         data_arr[t_start:t_end, :, :] = batch
 
     zarr.consolidate_metadata(output_path)
@@ -169,6 +201,8 @@ def main() -> None:
         output_path=args.output,
         time_chunk=args.time_chunk,
         overwrite=args.overwrite,
+        scale=args.scale,
+        units=args.units,
     )
 
 
