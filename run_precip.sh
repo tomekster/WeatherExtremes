@@ -10,4 +10,6 @@ python src/main.py \
 	--agg-method  max \
 	--perc-boost  1 \
 	--percentile  0.95 \
+	--scale       24000 \
+	--units       mm/day \
 	--output  experiments/

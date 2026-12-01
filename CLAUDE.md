@@ -27,7 +27,7 @@ python src/main.py \
     --agg-window 3 --agg-method max --perc-boost 3 \
     --percentile 0.90 --output experiments/
 ```
-See `run_2m_temp.sh` and `run_precip.sh` for preconfigured invocations.
+See `run_2m_temp.sh` and `run_precip.sh` for preconfigured invocations. `--scale F` multiplies the input by `F` as it is loaded (lazily, no copy on disk) and `--units` labels the thresholds; runs with `F != 1` write to an output directory ending in `_scale<F>`, so they never reuse unscaled outputs.
 
 **Launch the Dash visualisation app:**
 ```bash
@@ -143,5 +143,6 @@ Keep edits small and pull first, because Overleaf and GitHub edits to the same l
 ### Data sources
 
 - ERA5 data originates from WeatherBench2 on GCS (`gs://weatherbench2/datasets/era5/...`)
-- Preprocessed daily zarrs live in `data/preprocessed/rechunked/`
+- Preprocessed daily zarrs live in `data/preprocessed/rechunked/`. `t2max_rechunked.zarr` and `precip_rechunked.zarr` were rechunked with `src/rechunk.py` from the raw `t2max.zarr` / `precip.zarr`, which were downloaded ready-made over FTP from the `svoigt` folder on data.iac.ethz.ch (the script that built them is not in this repo). Both are on the Gregorian calendar (with 29 Feb) and have no units metadata.
+- `precip` (variable in `precip.zarr` / `precip_rechunked.zarr`, 1940-02-01 to 2022-12-31, 1947-10-01 to 1947-12-31 missing) matches the **daily mean of hourly ERA5 precipitation in m/h**, inferred from a ×24.00 match with WeatherBench2 daily sums at Vienna and Zurich (1981–2010), not confirmed by its producer. Daily sums in mm/day = `precip × 24000`, which `run_precip.sh` applies with `--scale 24000`. The daily maximum of hourly precipitation cannot be recovered from it.
 - HadGHCND observational data in `data/HadGHCND/` (decade-split NetCDF files)
