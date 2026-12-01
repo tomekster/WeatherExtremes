@@ -121,19 +121,23 @@ def seasonal_cycle(ref, n_harmonics=None):
     coef = torch.linalg.pinv(H) @ m.T                                                # (2K+1, P), least squares
     return (H @ coef).T[:, None, :]
 
-def compute_point_batch(x, years, n_ref, pools, percs, n_harmonics=None, ref_start=0, bootstrap=True, mk=False):
+def compute_point_batch(x, years, n_ref, pools, percs, n_harmonics=None, ref_start=0, bootstrap=True, mk=False,
+                        min_value=None):
     """x (P, n_years, 365); REF is years ref_start .. ref_start + n_ref - 1 of the analysis period.
     Returns dict of (P, len(pools), len(percs)) tensors: ols, se, ts (per year), mean yearly count 'mean', and
     ols_oob, ts_oob: the same fits using only the years outside REF (no in-base years, so no in-base step).
     n_harmonics selects the seasonal cycle (see seasonal_cycle); bootstrap=False compares in-base years with the
     full-reference thresholds (conventional procedure). mk=True adds the Mann-Kendall / Hamed-Rao results of
-    mann_kendall (keys mk_s, mk_var_s, mk_n_ns, mk_p, ts_lo, ts_hi; Sen 95% CI of the slope)."""
+    mann_kendall (keys mk_s, mk_var_s, mk_n_ns, mk_p, ts_lo, ts_hi; Sen 95% CI of the slope).
+    min_value (e.g. 1 mm/day for precipitation): a day only counts as an exceedance if its raw value is also
+    >= min_value, in and outside REF; adds key 'dry', the fraction of the 365 DOYs whose full-REF threshold
+    (seasonal cycle added back) is below min_value."""
     rs = slice(ref_start, ref_start + n_ref)
     ref = x[:, rs]; sc = seasonal_cycle(ref, n_harmonics)
     ref_a = ref - sc; an_a = x - sc
     P = x.shape[0]
     oob = torch.ones(x.shape[1], dtype=torch.bool, device=x.device); oob[rs] = False
-    keys = ("ols", "se", "ts", "mean", "ols_oob", "ts_oob") + (MK_KEYS if mk else ())
+    keys = ("ols", "se", "ts", "mean", "ols_oob", "ts_oob") + (MK_KEYS if mk else ()) + (() if min_value is None else ("dry",))
     res = {k: torch.empty(P, len(pools), len(percs), dtype=x.dtype, device=x.device) for k in keys}
     for pi, w in enumerate(pools):
         thr = thresholds(ref_a, w, percs)
@@ -142,6 +146,9 @@ def compute_point_batch(x, years, n_ref, pools, percs, n_harmonics=None, ref_sta
             ex = (an_a >= thr[qi][:, None, :]).to(x.dtype)
             if bootstrap:
                 ex[:, rs] = rates[qi]
+            if min_value is not None:
+                ex = ex * (x >= min_value)
+                res["dry"][:, pi, qi] = (thr[qi] + sc[:, 0] < min_value).to(x.dtype).mean(-1)
             counts = ex.sum(-1)
             b, se, ts = ols_theilsen(years, counts)
             res["ols"][:, pi, qi], res["se"][:, pi, qi], res["ts"][:, pi, qi] = b, se, ts
