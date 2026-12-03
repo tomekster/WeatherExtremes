@@ -72,6 +72,13 @@ class Config:
     Dates must be ``cftime.DatetimeNoLeap`` objects.
     ``agg_method`` is a string: ``'mean'``, ``'max'``, ``'min'``, or ``'sum'``.
     ``lat_band_size``: rows processed at once (``None`` → auto from 1 GB budget).
+    ``scale``: factor the input values are multiplied by right after loading,
+    e.g. ``24000`` turns the ERA5 ``precip`` store (daily mean of hourly
+    precipitation, m/h) into daily sums in mm/day.  Runs with ``scale != 1``
+    get a ``_scale<scale>`` suffix on their output directory, so they never
+    reuse outputs of unscaled runs.
+    ``units``: optional units string of the (scaled) values, stored as the
+    ``units`` attribute of ``thresholds.zarr``.
     """
     input_zarr_path: str
     var:            str
@@ -85,6 +92,8 @@ class Config:
     percentile:     float
     output_dir:     str
     lat_band_size:  Optional[int] = None   # None → auto
+    scale:          float = 1.0            # multiply input values by this
+    units:          Optional[str] = None   # units of the scaled values
 
 
 _STR_TO_AGG = {
@@ -117,6 +126,8 @@ class Experiment:
         self.percentile  = cfg.percentile
         self.n_years     = cfg.ref_end.year - cfg.ref_start.year + 1
         self._cfg_lat_band_size = cfg.lat_band_size
+        self.scale       = cfg.scale
+        self.units       = cfg.units
 
         # The rolling window needs half_agg days of padding so that no
         # boundary value in the ref or analysis period is NaN.
@@ -135,7 +146,8 @@ class Experiment:
             f"_ref{self.ref_start.year}-{self.ref_end.year}"
             f"_an{self.an_start.year}-{self.an_end.year}"
             f"_agg{self.agg_window}{cfg.agg_method}"
-            f"_boost{self.perc_boost}",
+            f"_boost{self.perc_boost}"
+            + (f"_scale{self.scale:g}" if self.scale != 1.0 else ""),
         )
         os.makedirs(self.experiment_dir, exist_ok=True)
 
@@ -159,6 +171,9 @@ class Experiment:
         raw = xr.open_zarr(self.input_zarr_path)[self.var]
         raw = ensure_dimensions(raw)
         raw = raw.convert_calendar("noleap")
+        if self.scale != 1.0:
+            # Lazy: applied per band as the data is read, no copy on disk.
+            raw = (raw * np.float32(self.scale)).astype(np.float32)
 
         nlat = raw.sizes["latitude"]
         nlon = raw.sizes["longitude"]
@@ -208,6 +223,9 @@ class Experiment:
                 "longitude": lon_vals,
             },
         )
+        thr_store.attrs["scale"] = self.scale
+        if self.units is not None:
+            thr_store.attrs["units"] = self.units
 
         exc_store = _create_zarr_store(
             self.exceedances_zarr_path,
@@ -310,6 +328,8 @@ def _validate(cfg: Config) -> None:
         raise ValueError("ref_end must be >= ref_start")
     if cfg.an_end < cfg.an_start:
         raise ValueError("an_end must be >= an_start")
+    if not (np.isfinite(cfg.scale) and cfg.scale > 0):
+        raise ValueError(f"scale must be a positive number, got {cfg.scale}")
 
 
 def _check_bounds(da, expected_start, expected_end) -> None:

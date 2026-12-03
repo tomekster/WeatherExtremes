@@ -92,6 +92,15 @@ def build_parser() -> argparse.ArgumentParser:
                    metavar="N",
                    help="Latitude rows per memory chunk during threshold "
                         "computation.  Default: auto-sized to fit in ~1 GB.")
+    p.add_argument("--scale", type=float, default=1.0, metavar="F",
+                   help="Multiply input values by F when loading (default: 1). "
+                        "Use 24000 for the ERA5 'precip' store, which holds the "
+                        "daily mean of hourly precipitation in m/h, to get daily "
+                        "sums in mm/day.  Runs with F != 1 write to an output "
+                        "directory ending in _scale<F>.")
+    p.add_argument("--units", default=None,
+                   help="Units of the (scaled) values, stored as the 'units' "
+                        "attribute of thresholds.zarr, e.g. 'mm/day'.")
 
     return p
 
@@ -113,6 +122,8 @@ def main() -> None:
         percentile=args.percentile,
         output_dir=args.output,
         lat_band_size=args.lat_band_size,
+        scale=args.scale,
+        units=args.units,
     )
 
     Experiment(cfg).run()
