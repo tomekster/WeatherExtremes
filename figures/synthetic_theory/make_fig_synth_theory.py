@@ -105,7 +105,7 @@ for a, c in zip(alphas, cols):
 ax.set_xlabel("σ (°C)", fontsize=FL)
 h = [Line2D([], [], color=c, lw=1.6, label=f"α={a:.2f}") for a, c in zip(alphas, cols)]
 h += [Line2D([], [], color="k", ls="-", lw=1.2, label="REF 1961–90"), Line2D([], [], color="k", ls="-.", lw=1.2, label="REF 1991–2020")]
-ax.legend(handles=h, fontsize=10, ncol=2, frameon=False, title="α (°C yr⁻¹)", title_fontsize=10)
+ax.legend(handles=h, fontsize=10, ncol=2, frameon=False, title="α (°C per year)", title_fontsize=10)
 
 # (b) beta vs rho, colour = AGG, linestyle = alpha; PERC=95, POOL=5, REF 1961-90
 ax = axes[0, 1]
